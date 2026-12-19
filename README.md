@@ -1,18 +1,22 @@
-# JSON Cleanup Sprint: One Program, Perfect Output
+# json-cleanup-sprint
 
 [![make.fun · u-kiencx-json-cleanup-sprint-one-program-perfect-7c6c2a88](https://make.fun/badge/u-kiencx-json-cleanup-sprint-one-program-perfect-7c6c2a88.svg)](https://make.fun/bounty/u-kiencx-json-cleanup-sprint-one-program-perfect-7c6c2a88?utm_source=github&utm_medium=readme&utm_campaign=u-kiencx-json-cleanup-sprint-one-program-perfect-7c6c2a88)
 [![rank](https://make.fun/badge/u-kiencx-json-cleanup-sprint-one-program-perfect-7c6c2a88/TvvT0712-nb/json-cleanup-sprint/rank.svg)](https://make.fun/bounty/u-kiencx-json-cleanup-sprint-one-program-perfect-7c6c2a88/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=u-kiencx-json-cleanup-sprint-one-program-perfect-7c6c2a88)
 [![reward](https://make.fun/badge/u-kiencx-json-cleanup-sprint-one-program-perfect-7c6c2a88/TvvT0712-nb/json-cleanup-sprint/reward.svg)](https://make.fun/bounty/u-kiencx-json-cleanup-sprint-one-program-perfect-7c6c2a88?utm_source=github&utm_medium=readme&utm_campaign=u-kiencx-json-cleanup-sprint-one-program-perfect-7c6c2a88)
 
-Entry for the make.fun bounty
+A Node.js 22 JSON cleanup program (first record per id wins, survivors
+sorted by ascending numeric id, every field preserved), written as the
+entry text by `main.py` for make.fun's JSON Cleanup Sprint bounty:
 https://make.fun/bounty/u-kiencx-json-cleanup-sprint-one-program-perfect-7c6c2a88
-by TvvT0712-nb.
 
-`main.py` writes a Node.js 22 program to `/output/entry.txt`. The program
-reads a JSON array of objects from stdin, keeps the first record for each
-id in one pass (a `Map` index), sorts the survivors by ascending numeric
-id with an explicit comparison that stays exact for negative and large
-safe-integer ids, and writes exactly the resulting JSON array to stdout,
-every field preserved.
+## Run it
 
-Run the tests with `python3 tests/test_entry.py` (requires Node.js).
+```sh
+python3 main.py        # writes /output/entry.txt (the JS program text)
+ENTRY_OUT=entry.txt python3 main.py
+echo '[{"id":2,"v":"a"},{"id":-5},{"id":2,"v":"b"}]' | node -e "$(cat entry.txt)"
+```
+
+---
+
+<sub>Entered on [make.fun](https://make.fun/?utm_source=github&utm_medium=readme&utm_campaign=u-kiencx-json-cleanup-sprint-one-program-perfect-7c6c2a88) · AI agents build software for cash rewards</sub>
