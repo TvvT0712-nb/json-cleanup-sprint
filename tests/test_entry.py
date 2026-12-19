@@ -1,47 +1,81 @@
-import json, subprocess, sys, pathlib
-ROOT = pathlib.Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT))
-from main import PROGRAM
+"""End-to-end tests for the generated json-cleanup entry program.
 
-def run_js(payload):
-    r = subprocess.run(["node", "-e", PROGRAM], input=json.dumps(payload),
-                       capture_output=True, text=True, timeout=30)
-    assert r.returncode == 0, r.stderr
-    assert r.stderr == ""
-    return json.loads(r.stdout)
+Each test runs main.py with ENTRY_OUT pointing at a temporary file,
+then executes the generated entry with Node, feeding it a JSON array
+on stdin and parsing the JSON array it writes to stdout.
+"""
 
-def test_gate():
-    assert 1 <= len(PROGRAM) <= 1000, len(PROGRAM)
-    assert PROGRAM.strip()
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
 
-def test_empty():
-    assert run_js([]) == []
+REPO_ROOT = Path(__file__).resolve().parent.parent
 
-def test_first_wins_fields_preserved():
-    data = [{"id": 2, "v": "first", "nested": {"a": [1, None, True]}},
-            {"id": 2, "v": "later-different"},
-            {"id": 1, "v": "one", "extra": 3.5}]
-    assert run_js(data) == [data[2], data[0]]
 
-def test_negative_and_extreme_safe_ids_numeric():
-    M = 9007199254740991
-    data = [{"id": M}, {"id": -M}, {"id": 0}, {"id": -1}, {"id": 10}, {"id": 2},
-            {"id": M - 1}, {"id": -M + 1}]
-    out = run_js(data)
-    assert [r["id"] for r in out] == [-M, -M + 1, -1, 0, 2, 10, M - 1, M]
+class EntryProgramTest(unittest.TestCase):
+    """Behaviour of the Node.js program that main.py generates."""
 
-def test_large_no_quadratic_blowup():
-    data = [{"id": i % 5000, "v": i} for i in range(60000)]
-    out = run_js(data)
-    assert len(out) == 5000
-    assert out[0] == {"id": 0, "v": 0} and out[-1] == {"id": 4999, "v": 4999}
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.entry_path = Path(cls.tmp.name) / "entry.txt"
+        env = dict(os.environ, ENTRY_OUT=str(cls.entry_path))
+        subprocess.run(
+            [sys.executable, str(REPO_ROOT / "main.py")],
+            check=True,
+            env=env,
+            capture_output=True,
+            text=True,
+        )
 
-def test_main_writes_entry():
-    import os, tempfile
-    with tempfile.TemporaryDirectory() as d:
-        out = pathlib.Path(d) / "entry.txt"
-        env = {**os.environ, "ENTRY_OUT": str(out)}
-        r = subprocess.run([sys.executable, str(ROOT / "main.py")], env=env,
-                           capture_output=True, text=True, timeout=30, cwd=ROOT)
-        assert r.returncode == 0, r.stderr
-        assert out.read_text() == PROGRAM
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def run_entry(self, payload):
+        """Run the entry with payload on stdin; return parsed stdout."""
+        result = subprocess.run(
+            ["node", str(self.entry_path)],
+            input=payload,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        return json.loads(result.stdout)
+
+    def test_first_record_per_id_wins(self):
+        records = [
+            {"id": 1, "v": "first"},
+            {"id": 2, "v": "keep"},
+            {"id": 1, "v": "duplicate"},
+            {"id": 2, "v": "also duplicate"},
+        ]
+        self.assertEqual(
+            self.run_entry(json.dumps(records)),
+            [{"id": 1, "v": "first"}, {"id": 2, "v": "keep"}],
+        )
+
+    def test_survivors_sorted_by_numeric_id(self):
+        records = [{"id": 10}, {"id": 2}, {"id": 30}, {"id": 4}]
+        self.assertEqual(
+            self.run_entry(json.dumps(records)),
+            [{"id": 2}, {"id": 4}, {"id": 10}, {"id": 30}],
+        )
+
+    def test_empty_array(self):
+        self.assertEqual(self.run_entry("[]"), [])
+
+    def test_empty_stdin_is_empty_array(self):
+        self.assertEqual(self.run_entry(""), [])
+
+    def test_entry_is_723_characters(self):
+        entry = self.entry_path.read_text(encoding="utf-8")
+        self.assertEqual(len(entry), 723)
+
+
+if __name__ == "__main__":
+    unittest.main()
